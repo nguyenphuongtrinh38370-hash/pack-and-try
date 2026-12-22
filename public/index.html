@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pack &amp; Try — try your trip wardrobe on before you pack</title>
+<style>body{font-family:system-ui,sans-serif;max-width:680px;margin:28px auto;padding:0 16px;color:#1c1917}
+h1{font-size:26px}.card{border:1px solid #e7e5e4;border-radius:14px;padding:16px;margin:14px 0}
+.g{display:inline-block;width:30%;vertical-align:top;margin:0 1% 12px;text-align:center;cursor:pointer}
+.g img{width:100%;border-radius:10px;border:2px solid transparent}.g.sel img{border-color:#0d9488}
+.badge{display:inline-block;background:#fef3c7;color:#92400e;border-radius:8px;padding:4px 10px;font-size:13px}
+input[type=url]{width:100%;padding:10px;border:1px solid #d6d3d1;border-radius:10px}
+button{padding:12px 22px;border:0;border-radius:10px;background:#0d9488;color:#fff;font-size:16px;cursor:pointer;margin-top:10px}
+#result img{max-width:100%;border-radius:12px}.note{font-size:13px;color:#78716c}</style></head>
+<body>
+<h1>🧳 Pack &amp; Try</h1>
+<p>Try your trip capsule wardrobe on <b>your own photo</b> before you pack. Powered by the
+Clothsy AI try-on API. <span class="badge" id="mode">…</span></p>
+<div class="card"><b>1 · Pick a trip</b><br><br>
+<button data-trip="nordic" class="trip">❄️ Nordic 17-Day — winter</button>
+<button data-trip="maldives" class="trip">🏝️ Maldives — beach</button>
+<div id="garments" style="margin-top:14px"></div></div>
+<div class="card"><b>2 · Your photo</b>
+<p class="note">Adults only, and only your own photo (or a photo you have permission to use).
+Paste a public https URL of a full-body photo of yourself.</p>
+<input type="url" id="person" placeholder="https://…/your-photo.jpg">
+<label style="display:block;margin-top:10px"><input type="checkbox" id="consent"> I confirm this is my own photo (or I have permission) and I am an adult.</label></div>
+<div class="card"><button id="go">✨ Try it on</button>
+<div id="result" style="margin-top:14px"></div></div>
+<p class="note">Every result is labelled as AI-generated. Demo mode shows the garment photo
+labelled as a demo — never a fake try-on. Live try-ons cost 1 Clothsy credit each;
+failed try-ons are refunded by Clothsy.</p>
+<script>
+let trip='nordic', garment=null, data=null;
+async function load(){const r=await fetch('/api/capsules');data=await r.json();
+document.getElementById('mode').textContent=data.mode==='live'?'LIVE — Clothsy connected':'DEMO MODE — set CLOTHSY_API_KEY for live try-ons';
+render();}
+function render(){const c=data.capsules[trip];document.getElementById('garments').innerHTML=
+c.garments.map(g=>`<div class="g ${garment===g.id?'sel':''}" data-g="${g.id}"><img src="${g.url}" alt=""><br>${g.title}</div>`).join('');
+document.querySelectorAll('.g').forEach(el=>el.onclick=()=>{garment=el.dataset.g;render();});}
+document.querySelectorAll('.trip').forEach(b=>b.onclick=()=>{trip=b.dataset.trip;garment=null;render();});
+document.getElementById('go').onclick=async()=>{
+const person=document.getElementById('person').value.trim();
+if(!garment)return alert('Pick a garment first.');
+if(!document.getElementById('consent').checked)return alert('Please tick the consent box.');
+document.getElementById('result').innerHTML='Trying on… (live try-ons take up to ~90 seconds)';
+const r=await fetch('/api/tryon',{method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({trip,garmentId:garment,personUrl:person,consent:true})});
+const j=await r.json();
+document.getElementById('result').innerHTML=j.error?('Error: '+j.error):
+`<img src="${j.resultUrl}" alt="try-on result"><p class="note">${j.demo?'⚠️ '+j.note:'✅ Live Clothsy try-on · AI-generated image · 1 credit used.'}</p>`;};
+load();
+</script></body></html>
