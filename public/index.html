@@ -26,11 +26,33 @@ Paste a public https URL of a full-body photo of yourself.</p>
 <div id="result" style="margin-top:14px"></div></div>
 <p class="note">Every result is labelled as AI-generated. Demo mode shows the garment photo
 labelled as a demo — never a fake try-on. Live try-ons cost 1 Clothsy credit each;
-failed try-ons are refunded by Clothsy.</p>
+failed try-ons are refunded by Clothsy. Static hosting (e.g. GitHub Pages) runs the
+same demo flow without a server; live try-ons need the Node server + key.</p>
 <script>
-let trip='nordic', garment=null, data=null;
-async function load(){const r=await fetch('/api/capsules');data=await r.json();
-document.getElementById('mode').textContent=data.mode==='live'?'LIVE — Clothsy connected':'DEMO MODE — set CLOTHSY_API_KEY for live try-ons';
+// Static fallback: same capsule data as server.js, used only when /api is
+// unreachable (e.g. GitHub Pages static hosting). Live server path is
+// untouched when /api responds.
+const FALLBACK_CAPSULES = {
+  nordic: {
+    trip: 'Nordic 17-Day — winter', garments: [
+      { id: 'parka', title: 'Arctic parka, insulated', url: 'https://images.unsplash.com/photo-1547949003-9792a18a2601?w=800' },
+      { id: 'knit', title: 'Chunky knit sweater', url: 'https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=800' },
+      { id: 'thermals', title: 'Thermal base layer set', url: 'https://images.unsplash.com/photo-1519235106638-6e11a5b6a7e8?w=800' },
+    ],
+  },
+  maldives: {
+    trip: 'Maldives — beach', garments: [
+      { id: 'dress', title: 'Linen resort dress', url: 'https://images.unsplash.com/photo-1595777457583-95e059d581b8?w=800' },
+      { id: 'shirt', title: 'Breezy resort shirt', url: 'https://images.unsplash.com/photo-1596755094514-f87e34085b2c?w=800' },
+      { id: 'swim', title: 'Swim cover-up', url: 'https://images.unsplash.com/photo-1571902943202-507ec2618e38?w=800' },
+    ],
+  },
+};
+const DEMO_NOTE = 'DEMO MODE: no Clothsy key set. This is the garment photo, NOT a try-on result. Set CLOTHSY_API_KEY for a live try-on (1 credit each).';
+let trip='nordic', garment=null, data=null, staticMode=false;
+async function load(){try{const r=await fetch('/api/capsules');if(!r.ok)throw new Error('api '+r.status);data=await r.json();}
+catch(e){staticMode=true;data={mode:'demo',capsules:FALLBACK_CAPSULES};}
+document.getElementById('mode').textContent=data.mode==='live'?'LIVE — Clothsy connected':(staticMode?'DEMO MODE — static preview (no server)':'DEMO MODE — set CLOTHSY_API_KEY for live try-ons');
 render();}
 function render(){const c=data.capsules[trip];document.getElementById('garments').innerHTML=
 c.garments.map(g=>`<div class="g ${garment===g.id?'sel':''}" data-g="${g.id}"><img src="${g.url}" alt=""><br>${g.title}</div>`).join('');
@@ -40,6 +62,13 @@ document.getElementById('go').onclick=async()=>{
 const person=document.getElementById('person').value.trim();
 if(!garment)return alert('Pick a garment first.');
 if(!document.getElementById('consent').checked)return alert('Please tick the consent box.');
+if(staticMode){
+  // Static demo: same honest demo result the server returns without a key.
+  const g=data.capsules[trip].garments.find(x=>x.id===garment);
+  document.getElementById('result').innerHTML=
+  `<img src="${g.url}" alt="demo garment photo"><p class="note">⚠️ ${DEMO_NOTE}</p>`;
+  return;
+}
 document.getElementById('result').innerHTML='Trying on… (live try-ons take up to ~90 seconds)';
 const r=await fetch('/api/tryon',{method:'POST',headers:{'Content-Type':'application/json'},
 body:JSON.stringify({trip,garmentId:garment,personUrl:person,consent:true})});
